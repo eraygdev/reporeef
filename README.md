@@ -1,31 +1,23 @@
 # RepoReef
 
-> A platform where developers discover open source projects, collaborate with teams, and find teammates.
+> Web frontend for RepoReef — discover open-source projects, request to join teams, and collaborate with developers.
 
-[![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Language](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Status](https://img.shields.io/badge/status-in_development-yellow)
 
-**Live Demo:** [reporeef.com](https://reporeef.com)
+[![Stars](https://img.shields.io/github/stars/eraygdev/reporeef?style=flat)](https://github.com/eraygdev/reporeef/stargazers)
+[![Forks](https://img.shields.io/github/forks/eraygdev/reporeef?style=flat)](https://github.com/eraygdev/reporeef/network/members)
+[![Pull Requests](https://img.shields.io/github/issues-pr/eraygdev/reporeef?label=PRs%20open)](https://github.com/eraygdev/reporeef/pulls)
+[![Closed PRs](https://img.shields.io/github/issues-pr-closed/eraygdev/reporeef?label=PRs%20closed)](https://github.com/eraygdev/reporeef/pulls?q=is%3Apr+is%3Aclosed)
 
 ---
 
-## About
+## Overview
 
-RepoReef is an open platform built for **project collaboration** — a place where developers
-can share what they're building, discover projects from the community, join teams as
-contributors, and find teammates for their next idea.
+RepoReef is the React 19 single-page/SSG frontend for the RepoReef collaboration platform, paired with the Go backend ([reporeef-api](https://github.com/eraygdev/reporeef-api)). It provides project discovery with multi-category filtering and hot ranking, GitHub OAuth onboarding, team join/approval dashboards, and contributor coordination workspaces.
 
-Instead of digging through scattered GitHub repos or Discord servers, RepoReef gives
-developers one place to:
-
-- Publish a project with a clean, structured page
-- Receive join requests from developers who want to contribute
-- Star and bookmark projects worth following
-- Build a public profile showing all projects they own or contribute to
+Validation limits are fetched dynamically from `/api/v1/config` (with synced fallback defaults), all forms enforce client-side character/format checks plus submit throttling (`useFormGuard`), and backend error codes are mapped cleanly to localized English and Turkish messages. This updated frontend is currently under active development and not yet deployed.
 
 ## Screenshots
 
@@ -45,349 +37,154 @@ developers one place to:
 
 <img src="docs/screenshots/mobile.png" alt="Mobile view" width="320" />
 
+## Architecture
+
+The application builds as a static-first React Router app (`ssr: false` with prerendered home and legal routes), manages global auth, config, language, and toast state via React contexts, and communicates with `reporeef-api` over `/api/v1`.
+
+```text
+Browser (React 19 + React Router + Tailwind v4)
+  ├── Contexts: ConfigContext (/config) · AuthContext (/auth/me, JWT) · LanguageContext (EN/TR) · ToastProvider
+  ├── Local Persistence: token · reporeef:lang · reporeef:scale · reporeef:sort · projectView · createProjectDraft · searchHistory:*
+  └── API Client (VITE_API_URL/api/v1) ──▶ reporeef-api (Go + Gin + PostgreSQL)
+```
+
 ## Features
 
-### Project Discovery
-
-- Browse the latest community projects with pagination
-- Filter by categories (up to 5, AND/OR match modes)
-- Full-text search across titles and descriptions
-- Compact / expanded card views
-- Star projects to bookmark them
-
-### User Accounts
-
-- **GitHub OAuth** authentication (no passwords stored)
-- JWT-based sessions (7-day expiry, no email in the token for privacy)
-- **Onboarding flow** — new users pick a username before entering the app; the system assigns a temporary `user_{github_id}` to guarantee no collisions
-- **Reserved username protection** — `admin`, `api`, `root`, `user_*` prefix, and 30+ system names are blocked
-- **Username format validation** — must start and end with a letter/number; `..`, `__`, `--` are rejected
-- **Case-insensitive uniqueness** — `Eray` and `eray` cannot coexist (`LOWER(username)` index)
-- **Username change cooldown** — once changed, a 48-hour cooldown applies (bio edits are unaffected)
-- Public user profiles with project and contributor stats
-- Editable username and bio
-
-### Project Management
-
-- Create projects with title, description, long description, links, and cover image
-- **GitHub-only cover images** — validated via `raw.githubusercontent.com`, max 2 MB
-- **Public repo requirement** — the GitHub repo is verified as public before saving
-- Choose a **contributor limit** at creation (5 / 10 / 20 / 50)
-- Up to 10 projects per user
-- Edit or delete your own projects
-- Cover image preview before publishing
-- **Draft persistence** — the create form auto-saves to `localStorage`; canceled drafts are cleared
-
-### Collaboration
-
-- Send join requests to any project (with optional message for premium users)
-- Project owners approve or reject requests
-- Contributors appear on the project page with a badge
-- Leave a project at any time; owners can remove contributors
-- Dedicated dashboard to manage projects and incoming requests
-
-### Platform
-
-- Fully responsive dark-only UI (mobile + desktop)
-- Internationalization: **English / Turkish**
-- Adjustable text scale (small / medium / large)
-- **Field-level error feedback** — invalid inputs scroll into view, flash red, and show inline hints
-- **Form submission guard** — buttons disable when nothing changed, submissions are throttled to prevent spam
-- Toast notifications, no native `alert()` or `confirm()`
-- Design token system — consistent typography, spacing, radius
+- **Project Discovery & Command Search** — Supports `hot`, `trending`, `newest`, and `popular` sorting, `⌘K`/`Ctrl+K` command-bar search with 8-item `localStorage` history, `AND`/`OR` multi-category filtering, and normal/compact card layouts.
+- **GitHub OAuth & Onboarding Gate** — Handles `/auth/callback` JWT login, 60-second token expiry monitoring, and automatic redirection of non-onboarded accounts to `/onboarding` for username selection.
+- **Project Creation, Drafts & Media Preview** — Auto-saves drafts to `createProjectDraft`, normalizes GitHub repo and image URLs, previews GitHub-hosted cover images with a 2 MB `HEAD` size check, and locks contributor capacity (`5/10/20/50`) at creation.
+- **Collaboration & Contributors Workspace** — Supports join requests (with optional 300-character premium messages), dashboard approve/reject queues, countdown-protected leave/delete/remove modals, `last_seen_at` activity indicators, and owner-managed WhatsApp group invite links.
+- **Bilingual UI, Accessibility & Custom Design System** — Ships a dark-only Tailwind v4 `@theme` token system (`Carter One`, `Inter`, `JetBrains Mono`), `EN`/`TR` i18n (including conditional KVKK legal sections in Turkish), runtime text scaling (`sm`/`md`/`lg`), and focus-trapped modals (`useFocusTrap`).
 
 ## Tech Stack
 
-### Frontend
+| Layer               | Technology                                                                |
+| ------------------- | ------------------------------------------------------------------------- |
+| Language            | JavaScript (ES Modules) / TypeScript (`routes.ts`, `entry.client.tsx`)    |
+| Framework           | React `^19.2.8`, React Router `^8.4.0` (SSG via `react-router.config.ts`) |
+| Styling             | Tailwind CSS `^4.3.3` (`@tailwindcss/vite`, `@theme` tokens)              |
+| Build Tool          | Vite `^8.3.0` (`manualChunks` splitting `react-vendor`)                   |
+| State & Persistence | React Contexts, Custom Hooks, Browser `localStorage`                      |
+| Linting & Release   | ESLint `^10.10.0`, `standard-version`                                     |
 
-- **React 19** + **Vite 8**
-- **React Router v7**
-- **Tailwind CSS v4** with a custom design token system
-- Context-based state (Auth, Config, Language, Toast)
-- Custom hooks: `useFocusTrap`, `useFormGuard`, `useDebounced`, `useProjectView`, `useScale`, `useSearchHistory`, `useClickOutside`
-- Deployed on **Vercel** — [reporeef.com](https://reporeef.com)
-
-### Backend ([separate repo](https://github.com/eraygdev/reporeef-api))
-
-- **Go 1.26** + **Gin**
-- **pgx/v5** PostgreSQL driver
-- **Neon** serverless PostgreSQL
-- GitHub OAuth 2.0 + JWT (HS256)
-- Rate limiting, security headers, input sanitization
-- Structured error codes (translated on the frontend)
-- GitHub repo visibility check via `git-upload-pack` (no API rate limit)
-- Cover image validation: format, source, and size (2 MB)
-- Multi-stage **Docker** build (alpine, non-root, healthcheck)
-- **Test suite** — table-driven tests for all pure functions (validation, sanitization, profanity filter)
-- **GitHub Actions CI** — build, vet, test, lint on every push
-
-### Planned
-
-- AI-powered category suggestion (reads project README, suggests tags)
-- Notifications and comments
-- Full-text search with `pg_trgm`
-- Redis-backed rate limiting
-- GitHub webhook-based contributor verification
-- NSFW image moderation (Sightengine integration)
-
-## Getting Started
+## Quick Start
 
 ### Prerequisites
 
-- Node.js **v18+**
-- npm or yarn
-- A running backend — either the [official API](https://github.com/eraygdev/reporeef-api) locally, or point to a deployed instance
+- Node.js `18+` and `npm`
+- A running instance of [reporeef-api](https://github.com/eraygdev/reporeef-api) (defaults to `http://localhost:8080`)
 
 ### Installation
 
 ```bash
-# Clone the repository
+# Clone
 git clone https://github.com/eraygdev/reporeef.git
 cd reporeef
 
 # Install dependencies
 npm install
 
-# Copy environment template and fill in your values
-cp .env.example .env
-```
+# Configure backend API base URL
+echo "VITE_API_URL=http://localhost:8080" > .env
 
-### Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-VITE_API_URL=http://localhost:8080
-```
-
-Change this to your deployed backend URL when building for production.
-
-### Run Locally
-
-```bash
+# Start development server
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`.
+The app is now running at:
 
-### Build for Production
+- Web UI: <http://localhost:5173>
+- Backend API target: `http://localhost:8080/api/v1`
 
-```bash
-npm run build
-npm run preview
-```
+## Configuration
+
+Frontend environment configuration uses Vite environment variables (`app/utils/api.js`):
+
+| Variable       | Description                                                | Default                 |
+| -------------- | ---------------------------------------------------------- | ----------------------- |
+| `VITE_API_URL` | Base URL of the `reporeef-api` backend (without `/api/v1`) | `http://localhost:8080` |
+
+## Usage
+
+### Key Application Routes
+
+- `/` — Hero command search, category filters, sort selector, and project feed (`Home.jsx`)
+- `/project/:id` & `/project/:id/contributors` — Project details, star/join/leave actions, contributor list, and WhatsApp group link (`Details.jsx`, `Contributors.jsx`)
+- `/create-project` & `/project/:id/edit` — Draft-backed project creation and editing (`Create.jsx`, `Edit.jsx`)
+- `/dashboard` & `/profile/:username` — Project management, incoming contributor requests, and public profiles (`Dashboard.jsx`, `Profile.jsx`)
+- `/settings/*` — Account (`username` with 48h cooldown notice, `bio`), Appearance (`EN`/`TR` language, text scale), Notifications, and Danger Zone (`SettingsLayout.jsx`)
+- `/login`, `/register`, `/auth/callback`, `/onboarding` — GitHub OAuth flow and initial username setup
 
 ## Project Structure
 
-```
-src/
-├── components/
-│   ├── layout/        # Navbar, Sidebar, Footer, UserDropdown, UserSearch
-│   ├── project/       # ProjectCard, JoinRequestModal, ContributorCard, ...
-│   └── ui/            # Icons, Toast, ConfirmModal, FieldError, ...
-├── context/           # AuthContext, ConfigContext
-├── hooks/             # useDebounced, useScale, useSearchHistory, useProjectView, useFocusTrap, useFormGuard
-├── i18n/              # LanguageContext + en.js / tr.js translations
-├── pages/
-│   ├── auth/          # Login, Register, Callback, Onboarding
-│   ├── legal/         # About, Privacy, Terms, Cookies
-│   ├── project/       # Home, Create, Edit, Details
-│   ├── settings/      # Account, Appearance, Notifications, Danger
-│   └── user/          # Dashboard, Profile
-├── theme/             # Design tokens
-├── utils/             # errors.js, validators.js, color.js
-└── index.css          # Tailwind theme + design tokens
+```text
+reporeef/
+├── app/
+│   ├── components/
+│   │   ├── layout/         # Navbar, Sidebar, Footer, CookieBanner, UserSearch, UserDropdown, LanguageSwitcher, Legal
+│   │   ├── project/        # ProjectCard, CategoryChips, CategoryPick, ContributorCard, Join/Leave/Remove modals, ImagePreview
+│   │   └── ui/             # Avatar, Chip, ConfirmModal, EmptyState, Toast, ViewToggle, SortDropdown, Icons, Skeletons
+│   ├── context/            # AuthContext (JWT + /auth/me), ConfigContext (/config limits)
+│   ├── hooks/              # useClickOutside, useDebounced, useFocusTrap, useFormGuard, useProjectView, useScale, useSearchHistory
+│   ├── i18n/               # LanguageContext and EN/TR translation dictionaries
+│   ├── pages/              # auth/, legal/, project/, settings/, user/, NotFound
+│   ├── theme/              # Design token JS definitions (tokens.js)
+│   ├── utils/              # api.js, color.js, errors.js, format.js, validators.js
+│   ├── entry.client.tsx    # Client hydration entrypoint
+│   ├── index.css           # Tailwind v4 @theme tokens, animations, custom scrollbar
+│   ├── root.jsx            # Document shell, providers, onboarding gate, layout wrapper
+│   └── routes.ts           # Route configuration
+├── docs/
+│   └── screenshots/        # Home, project detail, dashboard, and mobile previews
+├── eslint.config.js        # ESLint flat config (React Hooks + React Refresh)
+├── package.json            # Dependencies and npm scripts
+├── react-router.config.ts  # SSG configuration (ssr: false) and prerender routes
+├── vercel.json             # Production CSP/HSTS headers and API/sitemap rewrites
+└── vite.config.js          # Vite 8 build configuration and react-vendor chunking
 ```
 
-## Architecture Notes
+## Development
 
-- **`project_contributors`** is the single source of truth for contributors — no denormalized `contributors` column on the projects table.
-- **`max_contributors`** is chosen at project creation and **cannot be changed afterward** (intentional — prevents bait-and-switch on contributor expectations).
-- **JWT contains no email** — privacy-first design. Claims: `user_id`, `is_premium`, `onboarded`. Username is intentionally **not** in the token — the middleware stays stateless and handlers always read the live value from the DB.
-- **Onboarding is a gate, not a suggestion.** `authMiddleware` reads `onboarded` from the JWT; `requireOnboarded` blocks write endpoints (create/update/delete project, star, join/leave) with `403 onboarding_required` until the user picks a real username.
-- **GitHub OAuth callback uses `ON CONFLICT (github_id)`** — never email — to survive GitHub email changes without losing account links. `github_username` is re-synced on every login.
-- **Error handling**: backend returns stable error codes (e.g. `username_taken`), the frontend translates them via `extractError(res, t)` — no raw server messages ever reach the user. Field-specific errors are mapped to their input and shown inline with auto-scroll.
-- **Cover images are GitHub-only**: URLs are normalized to `raw.githubusercontent.com`, format-checked (no SVG — XSS risk), and size-checked (2 MB max). Backend uses a HEAD request with a 5-second timeout.
-- **Repo visibility** is checked via `git-upload-pack` (returns 200 for public, 401/404 otherwise) — no GitHub API rate limit involved.
-- **Validation lives in pure functions.** Handlers only orchestrate: `parse → validate → DB → respond`. This keeps business rules testable without a database or HTTP server.
-- **Design system** is locked: dark-only, four-color palette, three fonts (Carter One for logo, Inter for body, JetBrains Mono for metrics). No emojis — all icons are custom SVGs.
+Common scripts from `package.json`:
+
+```bash
+npm run dev          # Start React Router development server
+npm run build        # Build static/client bundle and prerendered routes
+npm run preview      # Preview production Vite build locally
+npm run lint         # Run ESLint across the project
+npm run release      # Bump version and generate changelog via standard-version
+```
 
 ## Testing
 
-The backend ships with a table-driven test suite covering every pure function:
+No automated unit/E2E test suite is configured in the frontend repository yet; code quality is verified via linting and production build checks (while API and validation logic are tested in `reporeef-api`):
 
 ```bash
-cd ../reporeef-api
-go test ./internal/... -race -coverprofile=coverage.out
-go tool cover -func=coverage.out
+npm run lint         # Check JS/JSX rules and React Hook dependencies
+npm run build        # Verify bundling and static prerendering succeed
 ```
 
-**Covered (100%):**
+## Deployment
 
-- `internal/profanity` — `Contains`, `normalize` (Turkish + English + leet-speak + word boundaries)
-- `validation.go` — `validateText`, `validateTextMinMax`, `validateProfileInput`, `validateSearchQuery`, `validateUsernameParam`, `validateProjectInput`, `escapeLikePattern`, `canChangeUsername`, GitHub URL normalizers, username format check
-- `sanitize.go` — `sanitizeText`, `nullableString`
-- `constants.go` — `isAllowedContributorLimit`
+The repository includes a `vercel.json` configuration for static/SPA hosting on Vercel (`ssr: false` in `react-router.config.ts`, prerendering `/`, `/about`, `/privacy`, `/terms`, and `/cookies`):
 
-Handlers (DB + HTTP) are intentionally not covered yet — the priority was locking down the business rules first.
+- Rewrites `/api/*` and `/sitemap.xml` to `https://api.reporeef.com` and falls back SPA routes to `/__spa-fallback.html`.
+- Enforces security headers including `Content-Security-Policy` (restricting `connect-src` to `'self'` and `https://api.reporeef.com`, and `img-src` to GitHub raw/avatars), `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Permissions-Policy`.
+- **Current state:** Configured for deployment alongside `reporeef-api`, not yet deployed.
 
 ## Roadmap
 
-### Done
-
-- [x] Frontend foundation (Home, Project Detail, Navbar, Sidebar, Footer, 404)
-- [x] GitHub OAuth + JWT authentication
-- [x] Onboarding flow (temp username → user picks real one)
-- [x] Reserved username + format validation
-- [x] Case-insensitive username uniqueness
-- [x] Username change cooldown (48 hours)
-- [x] Project creation, editing, deletion
-- [x] Contributor join / approve / reject / remove flow
-- [x] User dashboard (projects + incoming requests)
-- [x] Public user profiles with stats
-- [x] Search (projects + users) with debouncing and history
-- [x] Category filtering (AND / OR modes)
-- [x] i18n (English / Turkish) + text scale
-- [x] Go REST API backend + Docker + CI
-- [x] Design token system
-- [x] Custom domain (reporeef.com) + SSL
-- [x] SEO: sitemap, robots.txt, Google Search Console
-- [x] GitHub-only cover images + repo public check + size limit
-- [x] Field-level validation errors (auto-scroll + inline hints)
-- [x] Rate limiting, security headers, XSS sanitization
-- [x] Table-driven test suite for all pure functions
-- [x] Form submission guard (disable-when-clean + throttle)
-
-### In Progress
-
-- [ ] Backend deployment (VPS + Docker Compose)
-- [ ] Contributor badges (First Contributor / Active / Super)
-- [ ] NSFW image moderation
-
-### Planned
-
-- [ ] AI-powered category suggestion (reads project README)
-- [ ] Notification system
-- [ ] Comment system
-- [ ] Redis-backed rate limiting
-- [ ] User following
-- [ ] Theme switcher (light mode)
-- [ ] Full-text search with `pg_trgm`
-- [ ] Structured logging (`slog`)
-- [ ] Handler / integration tests (DB + httptest)
-- [ ] 2FA
-
-## Contributing
-
-Contributions are welcome. If you'd like to help:
-
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feat/your-feature`)
-3. Commit your changes (`git commit -m "feat: add something"`)
-4. Push to your branch (`git push origin feat/your-feature`)
-5. Open a Pull Request
-
-For larger changes, please open an issue first to discuss what you'd like to change.
+- [x] React 19 + React Router + Tailwind v4 design token architecture and SSG prerendering
+- [x] GitHub OAuth onboarding gate, project CRUD with draft persistence, and EN/TR i18n
+- [x] Contributors workspace with `last_seen_at` activity tracking and WhatsApp invite links
+- [ ] Deploy frontend together with `reporeef-api`
+- [ ] Implement notification preferences (`/settings/notifications`) and account deletion (`/settings/danger`)
+- [ ] Add automated frontend component and E2E tests
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+MIT License — see [LICENSE](LICENSE) for details.
 
 ## Contact
 
-**Eray** — [@eraygdev](https://github.com/eraygdev)
-Email: hello@reporeef.com
-
----
-
-## 🇹🇷 Türkçe
-
-> Geliştiricilerin açık kaynak projeleri keşfettiği, ekiplerle iş birliği yaptığı ve ekip arkadaşı bulduğu bir platform.
-
-**Canlı Demo:** [reporeef.com](https://reporeef.com)
-
-### Hakkında
-
-RepoReef, **proje iş birliği** için kurulmuş açık bir platformdur. Geliştiriciler üzerinde çalıştıkları projeleri paylaşabilir, topluluk projelerini keşfedebilir, katkıcı olarak ekiplere katılabilir ve yeni fikirleri için ekip arkadaşı bulabilir.
-
-Dağınık GitHub repoları veya Discord sunucuları arasında gezinmek yerine RepoReef, geliştiricilere tek bir yerde şunları sunar:
-
-- Projenizi temiz ve yapılandırılmış bir sayfa ile yayınlama
-- Katkıda bulunmak isteyen geliştiricilerden başvuru alma
-- Takip etmeye değer projeleri yıldızlama
-- Sahip olduğunuz ve katkıda bulunduğunuz tüm projeleri gösteren herkese açık profil
-
-### Öne Çıkan Özellikler
-
-- **GitHub OAuth** ile giriş (şifre saklanmaz)
-- **Onboarding akışı** — yeni kullanıcılar uygulamaya girmeden önce kullanıcı adını seçer; sistem çakışma olmaması için geçici olarak `user_{github_id}` atar
-- **Rezerve kullanıcı adı koruması** — `admin`, `api`, `root`, `user_*` prefix'i ve 30+ sistem ismi engellenir
-- **Kullanıcı adı format kontrolü** — harf/rakam ile başlar ve biter; `..`, `__`, `--` reddedilir
-- **Büyük/küçük harf duyarsız tekillik** — `Eray` ve `eray` aynı anda var olamaz
-- **Kullanıcı adı değiştirme bekleme süresi** — bir kez değiştirildikten sonra 48 saat bekleme uygulanır (bio değişikliğini etkilemez)
-- Proje oluşturma, düzenleme ve silme
-- **GitHub-only kapak görseli** — `raw.githubusercontent.com` üzerinden, en fazla 2 MB
-- **Repo public kontrolü** — proje kaydedilmeden önce GitHub reposunun herkese açık olduğu doğrulanır
-- **Katkıcı limiti** seçimi (5 / 10 / 20 / 50)
-- Katılma başvurusu gönderme, onaylama, reddetme ve çıkarma
-- Kategori filtreleme (VE / VEYA modları) ve tam metin arama
-- Kullanıcı profilleri, istatistikler ve yıldızlama
-- Çift dil desteği (İngilizce / Türkçe)
-- Ayarlanabilir yazı boyutu
-- **Alan bazlı hata geri bildirimi** — hatalı input otomatik olarak ekrana gelir, kırmızı flash alır ve altında açıklama gösterir
-- **Form gönderim koruması** — değişiklik yokken buton pasif, spam gönderimler throttle ile engellenir
-- **Taslak kalıcılığı** — create formu `localStorage`'a otomatik kaydeder; iptal edilen taslaklar temizlenir
-- Dark tema, minimal ve tutarlı tasarım sistemi
-
-### Teknoloji Yığını
-
-**Frontend**
-
-- React 19 + Vite 8
-- React Router v7
-- Tailwind CSS v4 (custom design token sistemi)
-- Vercel'de yayında — [reporeef.com](https://reporeef.com)
-
-**Backend** ([ayrı repo](https://github.com/eraygdev/reporeef-api))
-
-- Go 1.26 + Gin
-- pgx/v5 + Neon PostgreSQL
-- GitHub OAuth + JWT
-- Docker (multi-stage, non-root)
-- Tablo bazlı test paketi (saf fonksiyonlar için %100 kapsam)
-- GitHub Actions CI — her push'ta build, vet, test, lint
-
-### Test
-
-```bash
-cd ../reporeef-api
-go test ./internal/... -race -coverprofile=coverage.out
-go tool cover -func=coverage.out
-```
-
-Tüm **saf fonksiyonlar** %100 kapsanır — validasyon, sanitizasyon, küfür filtresi, GitHub URL normalizasyonu, kullanıcı adı kuralları ve bekleme süresi kontrolü. Handler'lar (DB + HTTP) bilinçli olarak henüz kapsanmamış — öncelik iş kurallarını kilitlemekti.
-
-### Kurulum
-
-```bash
-git clone https://github.com/eraygdev/reporeef.git
-cd reporeef
-npm install
-cp .env.example .env  # VITE_API_URL'i ayarla
-npm run dev
-```
-
-Uygulama `http://localhost:5173` adresinde açılır.
-
-### Lisans
-
-Bu proje **MIT Lisansı** altında lisanslanmıştır — detaylar için [LICENSE](LICENSE) dosyasına bakın.
-
-### İletişim
-
-**Eray** — [@eraygdev](https://github.com/eraygdev)
-E-posta: hello@reporeef.com
-
-### Dev Stack
-
-📚 **[Full tech stack →](STACK.md)**
+**Eray G.** — [@eraygdev](https://github.com/eraygdev) · [hello@reporeef.com](mailto:hello@reporeef.com) · [GitHub Issues](https://github.com/eraygdev/reporeef/issues)
